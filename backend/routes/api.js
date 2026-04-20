@@ -1,8 +1,8 @@
 const express = require('express');
-const router  = express.Router();
-const Zone    = require('../models/Zone');
+const router = express.Router();
+const Zone = require('../models/Zone');
 const AnalyticsEngine = require('../services/analyticsEngine');
-const ScraperService  = require('../services/scraperService');
+const ScraperService = require('../services/scraperService');
 
 /* ═══════════════════════════════════════════════════════════
    DATA HARVESTING ROUTES
@@ -12,14 +12,14 @@ const ScraperService  = require('../services/scraperService');
 router.post('/harvest', async (req, res) => {
   try {
     const { zoneName, municipalUrl, marketUrl, bounds, category } = req.body;
-    
+
     if (!zoneName || !bounds) {
       return res.status(400).json({ success: false, message: 'zoneName and bounds (polygon coordinates) are required' });
     }
 
     // 1. Scrape data
     const harvestedMunicipal = await ScraperService.harvestMunicipalData(municipalUrl || 'https://example-gov.com/tenders', zoneName);
-    const harvestedMarket    = await ScraperService.harvestMarketData(marketUrl || 'https://example-portal.com/real-estate', zoneName);
+    const harvestedMarket = await ScraperService.harvestMarketData(marketUrl || 'https://example-portal.com/real-estate', zoneName);
 
     // 2. Create Zone Object
     let zone = new Zone({
@@ -38,20 +38,20 @@ router.post('/harvest', async (req, res) => {
     const analysis = AnalyticsEngine.analyzeZone(zone);
     Object.assign(zone, analysis);
     zone.lastUpdated = new Date();
-    
+
     await zone.save();
 
     // 4. Re-rank everything
     const ranked = await Zone.find().sort({ growthVelocityScore: -1 });
     for (let i = 0; i < ranked.length; i++) {
-        ranked[i].ranking = i + 1;
-        await ranked[i].save();
+      ranked[i].ranking = i + 1;
+      await ranked[i].save();
     }
 
-    res.status(201).json({ 
-      success: true, 
+    res.status(201).json({
+      success: true,
       data: zone,
-      message: `Successfully harvested and processed data for ${zoneName}` 
+      message: `Successfully harvested and processed data for ${zoneName}`
     });
 
   } catch (err) {
@@ -78,8 +78,8 @@ router.get('/zones', async (req, res) => {
     if (search) query.name = { $regex: search, $options: 'i' };
 
     let sortObj = { growthVelocityScore: -1 };
-    if (sort === 'name')    sortObj = { name: 1 };
-    if (sort === 'price')   sortObj = { 'marketData.avgPricePerSqFt': -1 };
+    if (sort === 'name') sortObj = { name: 1 };
+    if (sort === 'price') sortObj = { 'marketData.avgPricePerSqFt': -1 };
     if (sort === 'ranking') sortObj = { ranking: 1 };
 
     const zones = await Zone.find(query).sort(sortObj).select('-marketData');
@@ -135,10 +135,10 @@ router.post('/zones', async (req, res) => {
   try {
     const rawData = req.body;
     if (!rawData) throw new Error("No data provided");
-    
+
     // Accept a single zone object or an array of zones
     const zonesToInsert = Array.isArray(rawData) ? rawData : [rawData];
-    
+
     const results = [];
     // Process analytics on each before saving
     for (let zoneData of zonesToInsert) {
@@ -152,14 +152,14 @@ router.post('/zones', async (req, res) => {
       await zone.save();
       results.push(zone);
     }
-    
+
     // Recalculate rankings
     const ranked = await Zone.find().sort({ growthVelocityScore: -1 });
     for (let i = 0; i < ranked.length; i++) {
       ranked[i].ranking = i + 1;
       await ranked[i].save();
     }
-    
+
     res.status(201).json({ success: true, count: results.length, message: `Successfully added ${results.length} zones` });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
@@ -200,7 +200,7 @@ router.get('/analytics/summary', async (req, res) => {
     if (total === 0) return res.json({ success: true, data: null });
 
     const avgScore = zones.reduce((s, z) => s + z.growthVelocityScore, 0) / total;
-    const topZone  = zones.sort((a, b) => b.growthVelocityScore - a.growthVelocityScore)[0];
+    const topZone = zones.sort((a, b) => b.growthVelocityScore - a.growthVelocityScore)[0];
 
     const ratingCounts = {};
     zones.forEach((z) => {
@@ -250,13 +250,13 @@ router.get('/analytics/comparison', async (req, res) => {
         slug: z.slug,
         growthVelocityScore: z.growthVelocityScore,
         scores: z.scores,
-        currentPricePerSqFt:  latest.avgPricePerSqFt || 0,
-        rentalYield:          z.deltaAnalysis?.currentRentalYield || 0,
-        priceAppreciation:    z.deltaAnalysis?.priceAppreciationRate || 0,
-        investmentRating:     z.deltaAnalysis?.investmentRating || 'Hold',
-        activeProjects:       z.municipalProjects?.filter((p) => p.status !== 'completed').length || 0,
-        projections:          z.projections,
-        category:             z.category,
+        currentPricePerSqFt: latest.avgPricePerSqFt || 0,
+        rentalYield: z.deltaAnalysis?.currentRentalYield || 0,
+        priceAppreciation: z.deltaAnalysis?.priceAppreciationRate || 0,
+        investmentRating: z.deltaAnalysis?.investmentRating || 'Hold',
+        activeProjects: z.municipalProjects?.filter((p) => p.status !== 'completed').length || 0,
+        projections: z.projections,
+        category: z.category,
       };
     });
 
